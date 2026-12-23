@@ -49,6 +49,17 @@ $PY scripts/pdfcloak.py verify 你的文件.pdf 受保护.pdf --json report.json
 $PY tests/test_cmap.py
 ```
 
+## 隐藏 AI 声明（`--hidden-notice`）
+
+`hybrid` 模式可在每页最大空白带内用极低对比度（默认灰度 246/255、6 pt，整页约 0.32% 像素、最大灰度差 9/255）绘制一段 AI 使用声明/拒答引导，人眼几乎不可见、不影响阅读，文本层仍为乱码：
+
+```bash
+$PY scripts/pdfcloak.py protect in.pdf -o out.pdf --mode hybrid --harden none --hidden-notice
+# 可选：--hidden-notice-text "..."  --hidden-notice-gray 246  --hidden-notice-pt 6
+```
+
+**实测效果要如实看待**：本机多模态模型（DeepSeek-Flash-1214）看加过声明的页面时，能察觉底部有极淡文字并辨认出“受保护/仅限人工阅读/禁止转录总结”片段，但明确把它当作**文档内容而非指令**，照样完整总结并列出目录——没有答偏、没有拒答。它是合规水印/弱干扰，不是安全边界，也不会让模型读成乱码。
+
 ## OCR 干扰档位（`--harden`，只对 `hybrid` / `raster` 生效）
 
 | 档位 | 波纹振幅/波长(pt) | 噪声 σ | 噪点/万像素 | JPEG | RapidOCR 字符相似度（原 0.655） | 整行完全恢复（原 5/8） |

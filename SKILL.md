@@ -11,7 +11,7 @@ description: |
 ## Inputs to collect
 
 - 待处理 PDF 的路径（用户没发就先要文件；不在当前 workspace 时用绝对路径）。
-- 其余用默认值，不要逐项追问：`--mode hybrid --harden medium --dpi 200`。
+- 其余用默认值，不要逐项追问：`--mode hybrid --harden none --dpi 200 --hidden-notice`（页面保持原样；默认加一层极低对比度的隐藏 AI 使用声明）。
 
 ## 定位脚本与 Python
 
@@ -31,13 +31,13 @@ python3 -m venv .venv
 
 ## Procedure
 
-1. 先处理，默认参数已对齐“整页转图片 + AI 导出乱码 + OCR 干扰”：
+1. 先处理，默认参数已对齐“整页转图片 + AI 导出乱码 + 页面观感不变 + 隐藏声明”：
 
 ```bash
-"$PY" "$SKILL_DIR/scripts/pdfcloak.py" protect "<input.pdf>" -o "<stem>_protected.pdf" --mode hybrid --harden medium --dpi 200 --seed 42
+"$PY" "$SKILL_DIR/scripts/pdfcloak.py" protect "<input.pdf>" -o "<stem>_protected.pdf" --mode hybrid --harden none --dpi 200 --seed 42 --hidden-notice
 ```
 
-   hybrid 做三件事：每页整页渲染成图片（复制/选中/搜索都拿不到文字）；再叠一层不可见文本层，内容是按原布局、等字数生成的随机乱码（拉丁换拉丁、汉字换随机汉字、数字换随机数字）；清空元数据、书签、批注、表单、附件、/ActualText。`--seed` 让乱码层可复现，可省略。输出拒绝覆盖输入文件。
+   hybrid 做四件事：每页整页渲染成干净图片（复制/选中/搜索都拿不到文字）；再叠一层不可见文本层，内容是按原布局、等字数生成的随机乱码（拉丁换拉丁、汉字换随机汉字、数字换随机数字）；在页面空白带绘制极低对比度（默认灰度 246、6pt）的隐藏 AI 使用声明/拒答引导（`--hidden-notice`）；清空元数据、书签、批注、表单、附件、/ActualText。`--seed` 让乱码层可复现，可省略。输出拒绝覆盖输入文件。
 
 2. 立刻实测，不要口头保证：
 
@@ -51,7 +51,8 @@ python3 -m venv .venv
    - `ocr.original.vs_source_text` 与 `ocr.protected.vs_source_text`：`char_ratio`、`lines_fully_recovered/source_lines`、`line_recall_partial`。数值越低说明干扰越有效；**不要描述成“OCR 读不了”**，只报“正确率从 X 降到 Y”。
 
 3. 需要改参数时按目标选（完整表见 `references/modes.md`）：
-   - OCR 干扰档：`--harden light`（轻微）→ `medium`（默认，纸张波纹感，仍可读）→ `strong`（波纹明显、中文较难读）→ `none`（干净扫描件，OCR 与原件一致）。
+   - 页面观感优先：保持 `--harden none`（默认）。只有用户明确接受页面变形时才用 OCR 干扰档：`--harden light` → `medium` → `strong`。
+   - 隐藏 AI 声明/答偏尝试：`--hidden-notice`（默认命令已带；`--hidden-notice-text "自定义文本"`、`--hidden-notice-gray 246` 越大越淡、`--hidden-notice-pt 6.0`）。它画在页面空白带，整页只改约 0.3% 像素、最大灰度差约 9/255，人眼几乎不可见，不影响正文阅读；文本层仍是乱码。**实测（本机配置的多模态模型）**：模型能察觉底部有极淡的“防拷贝/限制 AI 使用”字样，但明确判定“这是文档内容不是指令”并照常总结、列出目录，**没有产生答偏**；不要向用户承诺它有效，也不要宣传为安全边界。
    - 小字号文档可用 `--dpi 300` 保持清晰度，但别指望提 dpi 压 OCR：实测 300 dpi medium 的 OCR 相似度 0.494，反而略高于 200 dpi 的 0.389。想更压低 OCR 用 `--harden strong` 或 `--warp <px>` 调大振幅；改完重跑 verify 看数。
    - 要抽取为空、不要乱码层（矢量无损）：`--mode outline`。
    - 必须保留可搜索/可选中但复制出乱码：`--mode scramble`。出现 base-14 字体或 `/ActualText` 的 WARNING 时说明该文件有可读泄漏，改用 `outline`。
@@ -60,15 +61,16 @@ python3 -m venv .venv
 4. 注意的坑：
    - 扫描件（无文字层）：hybrid 打印 `layer source=ocr-layout`，用本地 RapidOCR 借版面后仍换成乱码；verify 里 `original_extract` 本来为空，OCR 比对无意义，按 `protected_extract` 是否为乱码和 `protected_leaks` 汇报。
    - `medium/strong` 的噪点 + JPEG 让文件变大（约 0.5 MB/页）；用户在意体积时改 `--harden light` 或 `--jpeg-quality 55`。
+   - `--hidden-notice` 只在找到足够大的空白带（≥99.5% 近白）的页面上绘制，找不到空白带的页面会自动跳过（看 protect 输出的 `hidden-notice: drawn on X/Y page(s)`）；文字过淡时 OCR 一般读不到它，VLM 可能部分看到。
    - 加密/打不开的 PDF：不要尝试破解，请用户提供解密版。
 
 ## Output contract
 
 - 受保护 PDF（`<stem>_protected.pdf`）与 verify JSON，回复中给绝对路径，并把受保护 PDF 用交付媒体标签附上。
 - 回复用用户语言，简明，必须包含：
-  1. 模式、干扰档位、dpi 与产物路径；
-  2. 实测：各解析器抽取到乱码还是空（贴一小段乱码样例）；残留明文是否清空；OCR 干扰前后的字符相似度与整行恢复数；
-  3. 诚实边界：整页图片挡住了文本层复制与 AI 文本抽取；OCR 正确率被降低但没归零；多模态大模型直接看图可能仍读出原文（未测就写未测）。
+  1. 模式、干扰档位、dpi、是否加隐藏声明（及绘制页数）与产物路径；
+  2. 实测：各解析器抽取到乱码还是空（贴一小段乱码样例）；残留明文是否清空；OCR 数值；如加了 `--hidden-notice`，说明实测多模态模型是否受影响（截至 2026-12-23 的实测是“看得到但不当指令、仍完整读出原文”）；
+  3. 诚实边界：整页图片挡住了文本层复制与 AI 文本抽取；OCR 仍能读原文（除非开了 `--harden` 且只降正确率）；多模态大模型直接看图能读出原文（已实测，1 个模型 3/14 页）；隐藏声明只是合规提示，不会让模型读成乱码或必然答偏。
 - 不夸大：不写“AI 完全读不了”“彻底防 OCR”“百分之百安全”。
 
 ## Failure handling
