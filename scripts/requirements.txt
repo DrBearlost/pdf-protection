@@ -1,0 +1,6 @@
+pymupdf>=1.26
+pikepdf>=9
+rapidocr-onnxruntime>=1.4
+pillow
+numpy
+# optional, only for make_demo_rl.py: reportlab==4.2.5
