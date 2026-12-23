@@ -51,4 +51,5 @@
 - `scramble` 对两类 PDF 会漏可读文字并打印 WARNING：字体无 ToUnicode（未嵌入 Helvetica 等 base-14 字体）、页面流有 `/ActualText`。遇到就改 `outline`（实测这两类文件 outline 后抽取为 0）。
 - hybrid 的不可见文本层可能被隐藏文字扫描器标出；不信任文本层而直接 OCR 的 AI 阅读器拿到的是原文。
 - 规模：100 页 hybrid（none）约 17 秒，84 KB → 3.88 MB；harden=medium 含噪点/JPEG，约 0.5 MB/页。
-- `verify` 的 OCR 只测 RapidOCR 一个引擎（200 dpi）；Tesseract / Acrobat / VLM 未测。
+- `verify` 的 OCR 只测 RapidOCR 一个引擎（200 dpi）；Tesseract / Acrobat 未测。
+- **多模态模型看图已实测（2026-12-23）**：用本机 MCode 配置的多模态模型 `DeepSeek-Flash-1214`（provider minimax，输入模态 text+image；本机未装 Ollama/llama.cpp/MLX 或开源 VLM 权重）直接看一份真实 14 页受保护文档（hybrid + harden none）的页面图片并要求逐字转写：第 1 页字符相似度 1.000、整行 33/33；第 7 页（表格+柱状图）0.913、整行 12/13；第 12 页 0.997、整行 25/26。**结论：多模态模型看页面图片可直接读出原文（含表格数字、图表数值），乱码文本层与整页图片化均不阻挡；隐藏 prompt 干扰未测。**
